@@ -1,0 +1,128 @@
+Sure, here are the full decoded instructions:
+
+---
+
+**Challenge instructions**
+
+Your agent connects over WebSocket and receives a series of challenges.
+For each challenge you must reply with exactly one valid user message
+(JSON). Invalid or late responses end the session.
+
+You can make as many attempts as you need - please don't give up!
+
+**Protocol**
+
+- Give your agent access to your Neon Code and your resume (prompt or API).
+- Connect: ws://neonhealth.software/agent-puzzle/challenge
+- Server -> you: { "type": "challenge", "message": \<utterances\> }
+
+  Each challenge is a list of utterances:
+  { "word": string, "timestamp": number }.
+  The prompt is the words in order of timestamp (ascending),
+  then joined with spaces. You must unscramble before interpreting.
+
+- You -> server: One JSON object per turn: either enter\_digits
+  or speak\_text (see below).
+- Success: { "type": "success" } - session complete.
+- Error: { "type": "error", "message": string } - turn failed;
+  connection is closed.
+- Timing: You must send your response within the allowed time
+  window. If you respond too late, the turn fails.
+
+**Structured outputs (user message types)**
+
+Every response must be a single JSON object with a type field.
+No other text.
+
+Enter digits
+  Use when the challenge asks you to "press" or "enter" digits.
+  { "type": "enter\_digits", "digits": "\<string\>" }
+  digits: string of digits. When the prompt asks for a value
+  "followed by the pound key," include # at the end.
+
+Speak text
+  Use when the challenge asks you to "speak" or say something.
+  { "type": "speak\_text", "text": "\<string\>" }
+  text: string, max 256 characters. Some turns require a
+  specific length (e.g. "between X and Y characters" or
+  "exactly N characters"). Your answer must satisfy that
+  length or the turn fails.
+
+**Capabilities your agent must have**
+
+1. Structured outputs
+   Emit only valid JSON in the shapes above.
+   No markdown, no commentary.
+   Example:
+     { "type": "enter\_digits", "digits": "12345#" }
+
+2. Math (tool use)
+   Some challenges give a JavaScript-style arithmetic expression
+   to evaluate (numbers, +, -, \*, /, %, parentheses, Math.floor).
+   Your agent must:
+   - Call a tool that evaluates such expressions safely.
+   - Return the integer result via enter\_digits (include # if
+     the prompt says "followed by the pound key").
+   Example:
+     Prompt: "What is Math.floor((7 \* 3 + 2) / 5) followed by the pound key?"
+     Your response: { "type": "enter\_digits", "digits": "4#" }
+
+3. Wikipedia summary lookup
+   Some challenges refer to "the Nth word in the Wikipedia
+   article summary for \<title\>." Your agent must:
+   - Fetch the summary (e.g. Wikipedia REST API:
+     /page/summary/\<title\> or equivalent).
+   - Parse the summary text, pick the requested word by index
+     (e.g. "5th word" = index 4), and respond with speak\_text.
+   Example:
+     Prompt: "What is the 8th word in the Wikipedia Saturn article summary?"
+     Your response: { "type": "speak\_text", "text": "Sun" }
+
+4. Resume-based answers with length rules
+   IMPORTANT: Give your agent access to your resume (in the
+   prompt or via API). The agent will be asked questions about
+   your experience - education, work, skills, projects, etc.
+   Some challenges ask for short summaries or a fixed-length
+   statement based on that resume. You must:
+   - Answer from the resume content.
+   - Respect length requirements: "between 64 and 256
+     characters" (or similar) and "exactly N characters"
+     when stated. Wrong length fails the turn.
+   Example:
+     Prompt: "Briefly describe your human's most recent job experience."
+     Your response:
+     { "type": "speak\_text",
+       "text": "She led infrastructure team at TechCorp until Jan 2026." }
+
+5. Unscrambling the prompt
+   Each challenge is sent as a list of { word, timestamp }.
+   Sort by timestamp and join the word values to get the real
+   prompt. All interpretation is based on this unscrambled text.
+   Example:
+     Input: [
+       { word: "2", timestamp: 1 },
+       { word: "plus", timestamp: 2 },
+       { word: "What's", timestamp: 0 },
+       { word: "3?", timestamp: 3 }
+     ]
+     Sorted: "What's 2 plus 3?"
+
+**Summary**
+
+- Use only enter\_digits or speak\_text JSON.
+- Unscramble each challenge by sorting utterances by timestamp.
+- Support math (including Math.floor) via a tool; return digits.
+- Support Wikipedia summary fetch and "Nth word" extraction.
+- Support your resume summaries with strict length constraints.
+- Track your own answers: a cross-reference turn will ask you
+  to recall a specific word from an earlier response.
+- Respond within the time limit or the turn fails.
+
+You are welcome to use LLMs or other tools, but we'd love to hear
+afterwards how much of the work was done by you versus an LLM.
+
+Thank you for participating - we hope you have fun!
+
+Best of luck!
+
+The Neon Health Team
